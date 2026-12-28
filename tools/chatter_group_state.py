@@ -12,6 +12,7 @@ import threading
 import time
 
 from chatter_text import split_action_prefix
+from chatter_guild_profile import with_guild_background
 from chatter_shared import (
     build_race_class_context,
     build_travel_state_from_row,
@@ -431,7 +432,9 @@ def get_bot_traits(
             'bot_name': name,
             'role': row.get('role'),
             'tone': row.get('tone'),
-            'backstory': row.get('backstory'),
+            'backstory': with_guild_background(
+                db, bot_guid, row.get('backstory'),
+            ),
             'zone': zone,
             'area': area,
             'map': map_id,
@@ -483,7 +486,9 @@ def get_other_group_bot(db, group_id, exclude_guid):
             ],
             'role': row.get('role'),
             'tone': row.get('tone'),
-            'backstory': row.get('backstory'),
+            'backstory': with_guild_background(
+                db, row['bot_guid'], row.get('backstory'),
+            ),
             'travel_mode': travel_state.get('mode') or '',
             'travel_context': format_travel_context(
                 travel_state),

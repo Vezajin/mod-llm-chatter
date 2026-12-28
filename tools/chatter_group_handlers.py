@@ -52,6 +52,7 @@ from chatter_shared import (
 )
 from chatter_guild_profile import (
     get_character_guild_name,
+    group_guild_background,
     indefinite_article,
     same_guild_note,
 )
@@ -3211,8 +3212,8 @@ def _nearby_object_conversation(
         map_id=map_id,
         zone_flavor=zone_flavor,
     )
-    prompt = with_party_genders(
-        prompt, db, group_id, '',
+    prompt = _with_conversation_context(
+        prompt, db, group_id, bots, config, mode,
     )
 
     # Scale tokens with number of bots
@@ -3555,8 +3556,8 @@ def execute_player_msg_conversation(
         bg_context=bg_context,
         thread_context=render_for_player_reply(group_id, db),
     )
-    prompt = with_party_genders(
-        prompt, db, group_id, '',
+    prompt = _with_conversation_context(
+        prompt, db, group_id, bots, config, mode, skip=brief_casual,
     )
 
     # Token budget: max_tokens * (1 + num_bots),
@@ -3738,6 +3739,17 @@ def _gate_conversation_backstories(bots, config, mode, skip=False):
                 config, bot.get('backstory'), mode,
             )
         )
+
+
+def _with_conversation_context(prompt, db, group_id, bots, config, mode, skip=False):
+    """A conversation prompt with the party's genders and, when the
+    backstory gate passes, each speaker's guild description once.
+    """
+    prompt = with_party_genders(prompt, db, group_id, '')
+    guilds = '' if skip else party_reaction_backstory(
+        config, group_guild_background(db, bots), mode,
+    )
+    return prompt + f"\n{guilds}" if guilds else prompt
 
 
 def _quest_conversation_pick_bots(
@@ -3932,8 +3944,8 @@ def _quest_complete_conversation(
         zone_id=zone_id,
         area_id=area_id,
     )
-    prompt = with_party_genders(
-        prompt, db, group_id, '',
+    prompt = _with_conversation_context(
+        prompt, db, group_id, bots, config, mode,
     )
 
     num_bots = len(bots)
@@ -4029,8 +4041,8 @@ def _quest_objectives_conversation(
             area_id=area_id,
         )
     )
-    prompt = with_party_genders(
-        prompt, db, group_id, '',
+    prompt = _with_conversation_context(
+        prompt, db, group_id, bots, config, mode,
     )
 
     num_bots = len(bots)
@@ -4126,8 +4138,8 @@ def _quest_accept_conversation(
         zone_id=zone_id,
         area_id=area_id,
     )
-    prompt = with_party_genders(
-        prompt, db, group_id, '',
+    prompt = _with_conversation_context(
+        prompt, db, group_id, bots, config, mode,
     )
 
     num_bots = len(bots)

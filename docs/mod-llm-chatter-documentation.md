@@ -4882,6 +4882,13 @@ prompt (idle statements and conversations, player replies and login
 greetings) quotes the Guild Information text when it is set, as background
 about the guild and never as instructions.
 
+Party prompts in roleplay mode carry it too, behind the backstory chances
+(`Backstory.PartyReactionChance`, `Backstory.IdleChance`): a prompt with
+one speaker gets it after that bot's backstory
+(`with_guild_background()`), and a conversation gets it once per guild at
+the end, naming the members who speak (`group_guild_background()`). The
+saved backstory is never changed.
+
 ### MOTD, subzone and zone topics in Guild chat
 
 An idle Guild statement or conversation can take a guild-specific subject

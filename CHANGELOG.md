@@ -1,5 +1,12 @@
 # Changelog
 
+### 2026-12-28 - Guild Description in Party Chat
+
+* **New**: in roleplay mode, bots in a group know their guild's Guild
+  Information, as they already do in Guild chat. A conversation quotes it
+  once per guild. It follows the backstory chances; no new keys.
+* Python only: restart the bridge.
+
 ### 2026-12-01 - Windows (MSVC) Build Fix
 
 * **Fixed**: `LLMChatterGroupAwareness.cpp` failed to compile on Windows.

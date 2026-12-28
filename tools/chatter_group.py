@@ -88,7 +88,9 @@ from chatter_shared import (
 )
 from chatter_guild_profile import (
     get_character_guild_name,
+    group_guild_background,
     same_guild_note,
+    with_guild_background,
 )
 from chatter_db import (
     get_character_info_by_name,
@@ -112,6 +114,7 @@ from chatter_player_context import player_context_text
 from chatter_mode import (
     build_player_chat_guidance,
     build_player_prompt_header_from_dict,
+    is_roleplay,
 )
 from chatter_prompts import (
     configure_prompt_flavor,
@@ -2150,7 +2153,11 @@ def process_group_player_msg_event(
                 group_id, db
             ),
             backstory=party_reaction_backstory(
-                config, bot_row.get('backstory'), mode,
+                config,
+                with_guild_background(
+                    db, bot_guid, bot_row.get('backstory'),
+                ),
+                mode,
             ),
         )
         prompt = with_party_genders(
@@ -4672,7 +4679,10 @@ def _idle_single_statement(
             'LLMChatter.Backstory.IdleChance', 100
         )) / 100.0
         if random.random() < idle_chance:
-            idle_backstory = bot_row.get('backstory')
+            idle_backstory = with_guild_background(
+                db, bot_row['bot_guid'],
+                bot_row.get('backstory'),
+            )
 
     # Conversation thread for this exchange. Memory
     # recalls keep their own focus, so they neither
@@ -5062,6 +5072,7 @@ def _idle_conversation(
 
     # RNG-gate backstory injection per bot
     conv_backstory_map = None
+    conv_guilds = ''
     backstory_enabled = int(config.get(
         'LLMChatter.Backstory.Enable', 1
     ))
@@ -5076,6 +5087,8 @@ def _idle_conversation(
                 _bs_map[br['bot_name']] = bs
         if _bs_map:
             conv_backstory_map = _bs_map
+        if is_roleplay(mode) and random.random() < idle_chance:
+            conv_guilds = group_guild_background(db, bots)
 
     try:
         # Talent context for first bot only
@@ -5133,6 +5146,8 @@ def _idle_conversation(
         prompt = with_party_genders(
             prompt, db, group_id, '',
         )
+        if conv_guilds:
+            prompt += f"\n{conv_guilds}"
         logger.info(
             "[IDLE] prompt snippet: %r",
             prompt[:300],
