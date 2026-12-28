@@ -1298,7 +1298,7 @@ class LLMChatterFlagReturnScript
 public:
     LLMChatterFlagReturnScript()
         : AllGameObjectScript(
-              "LLMChatterFlagReturnScript") { }
+              "LLMChatterFlagReturnScript", { ALLGAMEOBJECTHOOK_CAN_GAME_OBJECT_GOSSIP_HELLO }) { }
 
     bool CanGameObjectGossipHello(
         Player* player,

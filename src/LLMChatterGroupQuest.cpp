@@ -260,7 +260,7 @@ public:
         // AzerothCore, so there is no enabled-hooks
         // overload to narrow here.
         : AllCreatureScript(
-              "LLMChatterCreatureScript") {}
+              "LLMChatterCreatureScript", { ALLCREATUREHOOK_CAN_CREATURE_QUEST_ACCEPT }) {}
 
     bool CanCreatureQuestAccept(
         Player* player,
