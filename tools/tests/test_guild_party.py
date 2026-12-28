@@ -7,6 +7,7 @@ once per guild at the end of the prompt.
 
 import json
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import test_persona_coherence  # dependency stubs and tools path
@@ -14,6 +15,7 @@ import chatter_group
 import chatter_group_handlers as handlers
 import chatter_group_state
 import chatter_guild_profile
+import chatter_handler_pipeline
 from chatter_guild_profile import MAX_INFO_CHARS, with_guild_background
 
 GUILD_BOT = 101
@@ -26,7 +28,8 @@ GUILD_LINE = 'In the guild "Brewmasters": '
 RP = {'LLMChatter.ChatterMode': 'roleplay',
       'LLMChatter.Backstory.PartyReactionChance': 100,
       'LLMChatter.Backstory.IdleChance': 100}
-SINGLE_REPLY = dict(RP, **{'LLMChatter.GroupChatter.PlayerMsgConversationChance': 0})
+SINGLE_REPLY = dict(
+    RP, **{'LLMChatter.GroupChatter.PlayerMsgConversationChance': 0})
 
 
 def _trait_row(guid, name, backstory):
@@ -190,23 +193,29 @@ class ConversationPromptTests(unittest.TestCase):
         return str(model.call_args.args[1])
 
     def _quest(self, db, config=RP):
-        return self._prompt(handlers, lambda: handlers._quest_complete_conversation(
-            db, None, config, 1, GROUP, 'Gruk', GUILD_BOT, ['Gruk', 'Mira'], 'Mark', 'A Quest', {},
+        run = handlers._quest_complete_conversation
+        return self._prompt(handlers, lambda: run(
+            db, None, config, 1, GROUP, 'Gruk', GUILD_BOT,
+            ['Gruk', 'Mira'], 'Mark', 'A Quest', {},
         ))
 
     def _quest_objectives(self, db, config=RP):
-        return self._prompt(handlers, lambda: handlers._quest_objectives_conversation(
-            db, None, config, 1, GROUP, 'Gruk', GUILD_BOT, ['Gruk', 'Mira'], 'Mark', 'A Quest', {},
+        run = handlers._quest_objectives_conversation
+        return self._prompt(handlers, lambda: run(
+            db, None, config, 1, GROUP, 'Gruk', GUILD_BOT,
+            ['Gruk', 'Mira'], 'Mark', 'A Quest', {},
         ))
 
     def _quest_accept(self, db, config=RP):
-        return self._prompt(handlers, lambda: handlers._quest_accept_conversation(
+        run = handlers._quest_accept_conversation
+        return self._prompt(handlers, lambda: run(
             db, None, config, 1, GROUP, 'Gruk', GUILD_BOT, ['Gruk', 'Mira'],
             'Mark', 'A Quest', 10, 'Elwynn', {},
         ))
 
     def _nearby(self, db, config=RP):
-        return self._prompt(handlers, lambda: handlers._nearby_object_conversation(
+        run = handlers._nearby_object_conversation
+        return self._prompt(handlers, lambda: run(
             db, None, config, 1, GROUP, GUILD_BOT, 'Gruk',
             ['Gruk', 'Mira'], [], 'Elwynn', '', False, False,
             config['LLMChatter.ChatterMode'], [],
@@ -218,14 +227,16 @@ class ConversationPromptTests(unittest.TestCase):
             'race': 'Human', 'level': 80, 'backstory': STORY,
             'travel_context': 'on foot',
         }
-        return self._prompt(handlers, lambda: handlers.execute_player_msg_conversation(
+        run = handlers.execute_player_msg_conversation
+        return self._prompt(handlers, lambda: run(
             db, None, config, 1, GROUP, addressed, [GRUK, MIRA],
             'Mark', 'hello', config['LLMChatter.ChatterMode'], [],
             ['Gruk', 'Mira'], brief_casual=brief_casual,
         ))
 
     def _idle(self, db, config=RP):
-        return self._prompt(chatter_group, lambda: chatter_group._idle_conversation(
+        run = chatter_group._idle_conversation
+        return self._prompt(chatter_group, lambda: run(
             db, None, config, GROUP, [GRUK, MIRA],
             config['LLMChatter.ChatterMode'], [], ['Gruk', 'Mira'], 0,
         ))
@@ -272,7 +283,8 @@ class SingleSpeakerPromptTests(unittest.TestCase):
         self.db = _GroupDB()
 
     def _prompt(self, run):
-        with patch.object(chatter_group, 'call_llm', return_value=None) as model, \
+        with patch.object(chatter_group, 'call_llm',
+                          return_value=None) as model, \
                 patch.object(chatter_group, '_maybe_talent_context',
                              return_value=None):
             run()
@@ -285,14 +297,71 @@ class SingleSpeakerPromptTests(unittest.TestCase):
         })}
         with patch.object(chatter_group, 'find_addressed_bot',
                           return_value={'bot': 'Gruk'}):
-            prompt = self._prompt(lambda: chatter_group.process_group_player_msg_event(
-                self.db, None, SINGLE_REPLY, event))
+            run = chatter_group.process_group_player_msg_event
+            prompt = self._prompt(
+                lambda: run(self.db, None, SINGLE_REPLY, event))
         self.assertIn(INFO, prompt)
         self.assertIn(STORY, prompt)
 
     def test_idle_line(self):
         prompt = self._prompt(lambda: chatter_group._idle_single_statement(
-            self.db, None, RP, GROUP, [GRUK], 'roleplay', [], ['Gruk', 'Mark'], 0,
+            self.db, None, RP, GROUP, [GRUK], 'roleplay', [],
+            ['Gruk', 'Mark'], 0,
+        ))
+        self.assertIn(INFO, prompt)
+        self.assertIn(STORY, prompt)
+
+    def test_no_guild_description_outside_roleplay(self):
+        normal = dict(RP, **{'LLMChatter.ChatterMode': 'normal'})
+        prompt = self._prompt(lambda: chatter_group._idle_single_statement(
+            self.db, None, normal, GROUP, [GRUK], 'normal', [],
+            ['Gruk', 'Mark'], 0,
+        ))
+        self.assertNotIn(INFO, prompt)
+
+    def _sent_prompt(self, module, run):
+        """The prompt handed to the shared single-speaker sender."""
+        with patch.object(module, 'run_single_reaction',
+                          return_value={'ok': False}) as send, \
+                patch.object(module, '_maybe_talent_context',
+                             return_value=None), \
+                patch.object(module, 'build_gear_context', return_value=''):
+            run()
+        send.assert_called_once()
+        return send.call_args.kwargs['prompt']
+
+    def _event(self):
+        return {'id': 1, 'extra_data': json.dumps({
+            'bot_guid': GUILD_BOT, 'bot_name': 'Gruk', 'group_id': GROUP,
+            'bot_class': 1, 'bot_race': 1, 'bot_level': 80,
+            'zone_id': 12, 'zone_name': 'Elwynn Forest',
+        }), 'map_id': 1}
+
+    def test_event_reaction(self):
+        prompt = self._sent_prompt(
+            chatter_handler_pipeline,
+            lambda: chatter_handler_pipeline.run_group_handler(
+                self.db, None, RP, self._event(),
+                event_type_label='bot_group_kill',
+                extract_fields=lambda ed: {},
+                build_prompt=lambda ctx: 'PROMPT',
+                inject_mood=False,
+            ))
+        self.assertIn(INFO, prompt)
+        self.assertIn(STORY, prompt)
+
+    def test_zone_transition(self):
+        prompt = self._sent_prompt(
+            handlers,
+            lambda: handlers.process_group_zone_transition_event(
+                self.db, None, RP, self._event()))
+        self.assertIn(INFO, prompt)
+        self.assertIn(STORY, prompt)
+
+    def test_second_bot_reply(self):
+        prompt = self._prompt(lambda: chatter_group._try_second_bot_response(
+            self.db, None, RP, GROUP, LONE_BOT, 'Mark', 'hello', 'roleplay', 1,
+            antecedent=SimpleNamespace(speaker='Mira', text='hi'),
         ))
         self.assertIn(INFO, prompt)
         self.assertIn(STORY, prompt)

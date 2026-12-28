@@ -4505,7 +4505,9 @@ LLMChatter.Backstory.Enable = 1
 #       conversation prompts (roleplay mode only).
 #       The backstory is only a source the bot may draw
 #       on when it fits; lower this to save prompt
-#       tokens (roughly 50-150 per bot).
+#       tokens (roughly 50-150 per bot). The bot's
+#       guild description (Guild Information, up to
+#       500 characters) follows the same chance.
 #       Requires bridge restart to take effect.
 #       Default: 100
 #
@@ -4518,7 +4520,8 @@ LLMChatter.Backstory.IdleChance = 100
 #       quests, zone changes...) or replies to the player, including
 #       each speaker in multi-bot party conversations. Roleplay mode
 #       only; quick casual replies never include it. Lower it to save
-#       prompt tokens (roughly 50-150 per bot).
+#       prompt tokens (roughly 50-150 per bot). The bot's guild
+#       description (up to 500 characters) follows the same chance.
 #       Requires bridge restart to take effect.
 #       Default: 50
 #

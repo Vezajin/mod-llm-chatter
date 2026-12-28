@@ -3741,7 +3741,9 @@ def _gate_conversation_backstories(bots, config, mode, skip=False):
         )
 
 
-def _with_conversation_context(prompt, db, group_id, bots, config, mode, skip=False):
+def _with_conversation_context(
+    prompt, db, group_id, bots, config, mode, skip=False,
+):
     """A conversation prompt with the party's genders and, when the
     backstory gate passes, each speaker's guild description once.
     """
